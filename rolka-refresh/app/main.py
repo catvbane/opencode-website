@@ -138,7 +138,8 @@ def health() -> dict[str, Any]:
 def refresh(x_rolka_key: str | None = None) -> JSONResponse:
     global _last_refresh, _last_error, _last_result
 
-    authorize_refresh(x_rolka_key)
+    # Public refresh endpoint is protected by a 15-second cooldown and in-process lock.
+    # A secret header is not exposed in browser JS or Git; add it later if needed.
     now = time.time()
     if not _lock.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="Refresh already running")
