@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import ftplib
 import json
 import os
+import subprocess
 import tempfile
 import threading
 import time
@@ -93,27 +93,35 @@ def upload_state_ftps(settings: Settings, state_path: Path) -> dict[str, Any]:
     if not all((settings.beget_host, settings.beget_user, settings.beget_password)):
         raise RuntimeError("Beget FTP credentials are not configured")
 
-    ftp = ftplib.FTP_TLS()
-    ftp.connect(settings.beget_host, 21, timeout=60)
-    ftp.login(settings.beget_user, settings.beget_password)
-    try:
-        ftp.prot_p()
-    except Exception:
-        pass
-
-    ftp.cwd("/")
-    parts = [settings.slug]
-    for part in parts:
+    env = dict(os.environ)
+    env.update(
+        {
+            "BEGET_FTP_HOST": settings.beget_host,
+            "BEGET_FTP_USER": settings.beget_user,
+            "BEGET_FTP_PASSWORD": settings.beget_password,
+            "ROLKA_SLUG": settings.slug,
+        }
+    )
+    proc = subprocess.run(
+        ["node", str(ROOT / "deploy.mjs"), str(state_path)],
+        cwd=str(ROOT),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=180,
+        check=False,
+    )
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()[-600:]
+        raise RuntimeError(f"Beget FTPS upload failed: {detail}")
+    for line in reversed(proc.stdout.splitlines()):
         try:
-            ftp.cwd(part)
-        except ftplib.error_perm:
-            ftp.mkd(part)
-            ftp.cwd(part)
-
-    with state_path.open("rb") as fh:
-        ftp.storbinary("STOR state.json", fh)
-    ftp.quit()
-    return {"remoteDir": f"/{settings.slug}", "file": "state.json"}
+            data = json.loads(line)
+            if isinstance(data, dict) and data.get("ok"):
+                return data
+        except json.JSONDecodeError:
+            continue
+    raise RuntimeError("Beget FTPS upload returned no result")
 
 
 def authorize_refresh(x_rolka_key: str | None) -> None:

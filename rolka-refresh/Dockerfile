@@ -7,13 +7,17 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl nodejs npm && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
+COPY package.json ./package.json
+RUN npm install --omit=dev --no-audit --no-fund
+
 COPY app ./app
 COPY data ./data
+COPY deploy.mjs ./deploy.mjs
 
 RUN mkdir -p /app/bin /app/certs /app/public
 
