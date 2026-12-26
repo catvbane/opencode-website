@@ -1,0 +1,52 @@
+{
+  "squads": {
+    "red": { "name": "Цыркачи", "color": "#c9473b", "gant": "красный", "icon": "🎪" },
+    "orange": { "name": "Театр", "color": "#dd812d", "gant": "оранжевый", "icon": "🎭" },
+    "yellow": { "name": "Художники", "color": "#d8ae2f", "gant": "жёлтый", "icon": "🎨" },
+    "green": { "name": "Спорт", "color": "#3d9660", "gant": "зелёный", "icon": "🏅" },
+    "cyan": { "name": "Фото кружок", "color": "#2f9fbe", "gant": "голубой", "icon": "📷" },
+    "blue": { "name": "Писатели", "color": "#4366c7", "gant": "синий", "icon": "✍️" },
+    "purple": { "name": "Научное направление", "color": "#8756bf", "gant": "фиолетовый", "icon": "🔬" },
+    "staff": { "name": "Другие", "color": "#6f756d", "gant": "—", "icon": "🩺" }
+  },
+  "characters": [
+    { "id": "erl_buckley", "name": "Эрл Бакли", "role": "Вожатый", "squad": "red", "aliases": ["Эрл", "Эрл Бакли", "Бакли"] },
+    { "id": "yashka_kovalenko", "name": "Яшка Коваленко", "role": "Староста", "squad": "red", "aliases": ["Яшка", "Яша", "Яшик", "Коваленко", "Коволенко"] },
+    { "id": "emma_laindy", "name": "Эмма Лэйнди", "role": "Пионерка", "squad": "red", "aliases": ["Эмма", "Эмма Лэйнди"] },
+    { "id": "apollinaria_simonova", "name": "Аполинария Симонова", "role": "Пионер", "squad": "red", "aliases": ["Аполинария", "Полина", "Симонова"] },
+    { "id": "limonova_ulyana", "name": "Лимонова Ульяна", "role": "Пионерка", "squad": "red", "aliases": ["Ульяна", "Лимонова", "Ульяна Лимонова"] },
+    { "id": "roma_letov", "name": "Рома Летов", "role": "Пионер", "squad": "red", "aliases": ["Рома", "Роман", "Летов"] },
+    { "id": "kate_russu", "name": "Кейт Руссу", "role": "Пионер", "squad": "red", "aliases": ["Кейт", "Руссу"] },
+    { "id": "radchen", "name": "Радчен", "role": "Пионер", "squad": "red", "aliases": ["Радчен"] },
+
+    { "id": "andrey_volkovsky", "name": "Волковский Андрей", "role": "Вожатый", "squad": "orange", "aliases": ["Андрей", "Андрей Сергеевич", "Волковский", "Андрей Волковский"] },
+
+    { "id": "sandra_richardson", "name": "Сандра Ричардсон", "role": "Староста", "squad": "yellow", "aliases": ["Сандра", "Ричардсон"] },
+    { "id": "murphy_meldrew", "name": "Мерфи Мельдрю", "role": "Пионер", "squad": "yellow", "aliases": ["Мерфи", "Мельдрю"] },
+    { "id": "veya_lind", "name": "Вейя Линд", "role": "Пионерка", "squad": "yellow", "aliases": ["Вэя", "Вея", "Вейя", "Линд", "Вэя Линд"] },
+    { "id": "solovyova_ksenia", "name": "Соловьёва Ксения", "role": "Пионерка", "squad": "yellow", "aliases": ["Ксения", "Ксюша Соловьёва", "Соловьёва", "Соловьева"] },
+    { "id": "evari_roze", "name": "Эвари Розе", "role": "Пионерка", "squad": "yellow", "aliases": ["Эва", "Эвари", "Розе", "Эвари Розе"] },
+    { "id": "yakupova_maria", "name": "Якупова Мария", "role": "Пионер", "squad": "yellow", "aliases": ["Мария", "Маша", "Якупова"] },
+    { "id": "kristina_kotik", "name": "Кристина Котик", "role": "Пионерка", "squad": "yellow", "aliases": ["Кристина", "Котик"] },
+    { "id": "yan_manson", "name": "Ян Мансон", "role": "Пионер", "squad": "yellow", "aliases": ["Ян", "Мансон"] },
+    { "id": "aliya_rezneva", "name": "Алия Резнева", "role": "Пионерка", "squad": "yellow", "aliases": ["Алия", "Резнева"] },
+
+    { "id": "joe_nechitailo", "name": "Джо Нечитайло", "role": "Вожатый", "squad": "green", "aliases": ["Джо", "Нечитайло"] },
+    { "id": "charlie_francio", "name": "Чарли Францио", "role": "Староста", "squad": "green", "aliases": ["Чарли", "Францио", "Чарли Францио"] },
+    { "id": "sophie_malfoy", "name": "Софи Малфой", "role": "Пионерка", "squad": "green", "aliases": ["Софи", "Малфой"] },
+    { "id": "jane_winchester", "name": "Джейн Сэмюэль Винчестер", "role": "Пионер", "squad": "green", "aliases": ["Джейн", "Джейн Винчестер", "Винчестер"] },
+    { "id": "sasha_kadykin", "name": "Саша Кадыкин", "role": "Пионер", "squad": "green", "aliases": ["Саша", "Кадыкин", "Саша Кадыкин"] },
+
+    { "id": "rimma_livitskaya", "name": "Римма Ливицкая", "role": "Пионер", "squad": "cyan", "aliases": ["Римма", "Ливицкая", "Левицкая"] },
+    { "id": "tina_lazareva", "name": "Тина Лазарева", "role": "Пионер", "squad": "cyan", "aliases": ["Тина", "Лазарева"] },
+    { "id": "filya_dias", "name": "Филя Диас", "role": "Пионер", "squad": "cyan", "aliases": ["Филя", "Федя", "Фёдор", "Диас", "Филя Диас"] },
+
+    { "id": "ksusha_serafimova", "name": "Ксюша Серафимова", "role": "Пионерка", "squad": "blue", "aliases": ["Ксюша", "Ксюша Серафимова", "Серафимова"] },
+
+    { "id": "william_murray", "name": "Ульям Мюррей", "role": "Вожатый", "squad": "purple", "aliases": ["Ульям", "Уильям", "Уильям Мюррей", "Мюррей"] },
+
+    { "id": "medessa_injective", "name": "Медесса Иньекцин", "role": "Медсестра", "squad": "staff", "aliases": ["Десса", "Медесса", "Иньекцин", "Инъекцин", "Медесса Иньекцин"] },
+    { "id": "mikhail_sokolov", "name": "Соколов Михаил Петрович", "role": "Охранник", "squad": "staff", "aliases": ["Соколов", "Михаил Петрович", "охранник"] },
+    { "id": "police", "name": "Полицейский", "role": "Свободная роль", "squad": "staff", "aliases": ["полицейский", "полиция"] }
+  ]
+}

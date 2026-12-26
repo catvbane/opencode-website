@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: rolk-map-refresh
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: ROLKA_SLUG
+        value: koster-492fa59a86026af1
+      - key: ROLKA_PUBLIC_BASE_URL
+        value: http://recept-app.bhpi.ru
+      - key: ROLKA_CHAT_ID
+        value: "-82501757744558"
+      - key: MAX_PROFILE
+        value: rolka-orchestrator
+      - key: ROLKA_MAX_STATE_DIR
+        value: /tmp/max-mcp-server/rolka-orchestrator
+      - key: GIGACHAT_SCOPE
+        value: GIGACHAT_API_PERS
+      - key: GIGACHAT_MODEL
+        value: GigaChat-2

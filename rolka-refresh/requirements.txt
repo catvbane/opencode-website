@@ -1,0 +1,7 @@
+fastapi>=0.116.1
+uvicorn[standard]==0.34.2
+gigachat==0.2.4
+mcp==2.4.1
+python-dotenv==1.1.0
+max-mcp-server==0.1.0
+maxapi-python==2.5.0
