@@ -171,7 +171,22 @@ class MaxMcpClient:
                 arguments["date_to"] = date_to
             if cursor:
                 arguments["cursor"] = cursor
-            data = await self.call_tool("max_read_messages", arguments)
+            last_read_error = None
+            for attempt in range(6):
+                try:
+                    data = await self.call_tool("max_read_messages", arguments)
+                    break
+                except MaxMcpError as exc:
+                    last_read_error = exc
+                    text = str(exc).lower()
+                    if any(word in text for word in ("not_logged_in", "upstream_error", "переподключ", "нет соединения")):
+                        if attempt < 5:
+                            import asyncio
+                            await asyncio.sleep(15.0)
+                            continue
+                    raise
+            else:
+                raise last_read_error or MaxMcpError("max_read_messages: retry exhausted")
             if not isinstance(data, dict):
                 raise MaxMcpError("max_read_messages: неожиданный формат ответа")
             if data.get("error"):
