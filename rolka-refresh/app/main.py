@@ -130,6 +130,7 @@ def health() -> dict[str, Any]:
         "ok": True,
         "last_refresh": _last_refresh or None,
         "last_error": _last_error,
+        "refresh_configured": bool(os.getenv("ROLKA_REFRESH_KEY", "")),
     }
 
 
