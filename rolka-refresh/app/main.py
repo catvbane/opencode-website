@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hmac
 import json
 import os
 import subprocess
@@ -13,7 +14,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app.rolka_orchestrator.catalog import Catalog
 from app.rolka_orchestrator.config import Settings, load_settings
@@ -21,15 +22,11 @@ from app.rolka_orchestrator.pipeline import bootstrap, run_once
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
-APP_DIR = ROOT / "app"
 
 app = FastAPI(title="Rolka Map Refresh", docs_url=None, redoc_url=None)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://recept-app.bhpi.ru",
-        "https://recept-app.bhpi.ru",
-    ],
+    allow_origins=["http://recept-app.bhpi.ru", "https://recept-app.bhpi.ru"],
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type", "X-Rolka-Key"],
 )
@@ -38,6 +35,10 @@ _lock = threading.Lock()
 _last_refresh = 0.0
 _last_error: str | None = None
 _last_result: dict[str, Any] | None = None
+_login_thread: threading.Thread | None = None
+_login_started = 0.0
+_login_error: str | None = None
+_login_qr = Path("/tmp/rolka-max-login.svg")
 
 
 def restore_max_session() -> None:
@@ -55,9 +56,7 @@ def restore_max_session() -> None:
 def build_settings() -> Settings:
     restore_max_session()
     settings = load_settings()
-
-    # Render environment overrides project paths; this backend has no local .env.
-    settings = Settings(
+    return Settings(
         root=ROOT,
         data_dir=DATA_DIR,
         web_dir=ROOT / "public",
@@ -92,24 +91,16 @@ def build_settings() -> Settings:
 def upload_state_ftps(settings: Settings, state_path: Path) -> dict[str, Any]:
     if not all((settings.beget_host, settings.beget_user, settings.beget_password)):
         raise RuntimeError("Beget FTP credentials are not configured")
-
     env = dict(os.environ)
-    env.update(
-        {
-            "BEGET_FTP_HOST": settings.beget_host,
-            "BEGET_FTP_USER": settings.beget_user,
-            "BEGET_FTP_PASSWORD": settings.beget_password,
-            "ROLKA_SLUG": settings.slug,
-        }
-    )
+    env.update({
+        "BEGET_FTP_HOST": settings.beget_host,
+        "BEGET_FTP_USER": settings.beget_user,
+        "BEGET_FTP_PASSWORD": settings.beget_password,
+        "ROLKA_SLUG": settings.slug,
+    })
     proc = subprocess.run(
         ["node", str(ROOT / "deploy.mjs"), str(state_path)],
-        cwd=str(ROOT),
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=180,
-        check=False,
+        cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=180, check=False,
     )
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "").strip()[-600:]
@@ -124,51 +115,91 @@ def upload_state_ftps(settings: Settings, state_path: Path) -> dict[str, Any]:
     raise RuntimeError("Beget FTPS upload returned no result")
 
 
-def authorize_refresh(x_rolka_key: str | None) -> None:
-    expected = os.getenv("ROLKA_REFRESH_KEY", "")
-    if not expected:
-        raise HTTPException(status_code=503, detail="Refresh key is not configured")
-    if not x_rolka_key or not __import__("hmac").compare_digest(x_rolka_key, expected):
-        raise HTTPException(status_code=403, detail="Forbidden")
+def run_qr_login() -> None:
+    global _login_error
+    settings = build_settings()
+    state_dir = settings.max_state_dir
+    state_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("session.json", "serve.lock"):
+        try:
+            (state_dir / name).unlink()
+        except FileNotFoundError:
+            pass
+    env = dict(os.environ)
+    env.update({
+        "MAX_STATE_DIR": str(state_dir),
+        "MAX_PROFILE": settings.max_profile,
+        "MAX_READ_ONLY": "true",
+        "MAX_APPEAR_ONLINE": "false",
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+    })
+    try:
+        proc = subprocess.run(
+            ["python", "-m", "max_mcp_server", "login", "qr", "--svg", str(_login_qr), "--timeout", "300"],
+            cwd=str(ROOT), env=env, capture_output=True, text=True, timeout=330, check=False,
+        )
+        if proc.returncode != 0:
+            _login_error = (proc.stderr or proc.stdout or "QR login failed")[-600:]
+    except Exception as exc:
+        _login_error = f"{type(exc).__name__}: {str(exc)[:300]}"
 
 
 @app.get("/health")
 def health() -> dict[str, Any]:
+    state_dir = Path(os.getenv("ROLKA_MAX_STATE_DIR", "/tmp/max-mcp-server/rolka-orchestrator"))
+    session_exists = (state_dir / "session.json").exists()
     return {
         "ok": True,
         "last_refresh": _last_refresh or None,
         "last_error": _last_error,
         "refresh_configured": bool(os.getenv("ROLKA_REFRESH_KEY", "")),
+        "max_session_exists": session_exists,
+        "login_running": bool(_login_thread and _login_thread.is_alive()),
+        "login_error": _login_error,
     }
+
+
+@app.post("/api/login/start")
+def login_start() -> JSONResponse:
+    global _login_thread, _login_started, _login_error
+    if _login_thread and _login_thread.is_alive():
+        raise HTTPException(status_code=429, detail="MAX QR login already running")
+    _login_error = None
+    _login_started = time.time()
+    _login_qr.unlink(missing_ok=True)
+    _login_thread = threading.Thread(target=run_qr_login, daemon=True)
+    _login_thread.start()
+    return JSONResponse({"ok": True, "qr_url": "/api/login/qr.svg", "timeout_seconds": 300})
+
+
+@app.get("/api/login/qr.svg")
+def login_qr() -> FileResponse:
+    if not _login_qr.exists():
+        raise HTTPException(status_code=404, detail="QR not generated yet")
+    return FileResponse(_login_qr, media_type="image/svg+xml")
 
 
 @app.post("/api/refresh")
 def refresh(x_rolka_key: str | None = None) -> JSONResponse:
     global _last_refresh, _last_error, _last_result
-
-    # Public refresh endpoint is protected by a 15-second cooldown and in-process lock.
-    # A secret header is not exposed in browser JS or Git; add it later if needed.
     now = time.time()
     if not _lock.acquire(blocking=False):
         raise HTTPException(status_code=429, detail="Refresh already running")
     if now - _last_refresh < 15:
         _lock.release()
         raise HTTPException(status_code=429, detail="Refresh is cooling down")
-
     try:
         settings = build_settings()
         catalog = Catalog(DATA_DIR)
-
         if not settings.state_path.exists():
             result = bootstrap(settings, catalog, deploy=False)
         else:
             result = asyncio.run(run_once(settings, catalog, deploy=False))
-
         public_state_path = settings.public_state_path
         if not public_state_path.exists():
             raise RuntimeError("public state.json was not generated")
         deploy_result = upload_state_ftps(settings, public_state_path)
-
         _last_refresh = time.time()
         _last_error = None
         _last_result = {**result, **deploy_result}
