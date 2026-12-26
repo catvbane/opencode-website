@@ -39,6 +39,9 @@ _login_thread: threading.Thread | None = None
 _login_started = 0.0
 _login_error: str | None = None
 _login_qr = Path("/tmp/rolka-max-login.svg")
+_phone_login_thread: threading.Thread | None = None
+_phone_login_error: str | None = None
+_phone_pending: bool = False
 
 
 def restore_max_session() -> None:
@@ -157,6 +160,9 @@ def health() -> dict[str, Any]:
         "max_session_exists": session_exists,
         "login_running": bool(_login_thread and _login_thread.is_alive()),
         "login_error": _login_error,
+        "phone_login_running": bool(_phone_login_thread and _phone_login_thread.is_alive()),
+        "phone_login_pending": _phone_pending,
+        "phone_login_error": _phone_login_error,
     }
 
 
@@ -178,6 +184,68 @@ def login_qr() -> FileResponse:
     if not _login_qr.exists():
         raise HTTPException(status_code=404, detail="QR not generated yet")
     return FileResponse(_login_qr, media_type="image/svg+xml")
+
+
+def run_phone_login(phone: str, code: str | None = None) -> None:
+    global _phone_login_error, _phone_pending
+    settings = build_settings()
+    state_dir = settings.max_state_dir
+    state_dir.mkdir(parents=True, exist_ok=True)
+    env = dict(os.environ)
+    env.update({
+        "MAX_STATE_DIR": str(state_dir),
+        "MAX_PROFILE": settings.max_profile,
+        "MAX_CLIENT": "mobile",
+        "MAX_READ_ONLY": "true",
+        "MAX_APPEAR_ONLINE": "false",
+        "PYTHONUTF8": "1",
+        "PYTHONIOENCODING": "utf-8",
+    })
+    try:
+        if code:
+            proc = subprocess.run(
+                ["python", "-m", "max_mcp_server", "login", "phone", "--phone", phone],
+                cwd=str(ROOT), env=env, input=f"{code}\n", text=True,
+                capture_output=True, timeout=180, check=False,
+            )
+        else:
+            proc = subprocess.run(
+                ["python", "-m", "max_mcp_server", "login", "phone", "--phone", phone],
+                cwd=str(ROOT), env=env, input="\n", text=True,
+                capture_output=True, timeout=180, check=False,
+            )
+            _phone_pending = proc.returncode != 0
+        if proc.returncode != 0:
+            _phone_login_error = (proc.stderr or proc.stdout or "Phone login failed")[-600:]
+        else:
+            _phone_login_error = None
+            _phone_pending = False
+    except Exception as exc:
+        _phone_login_error = f"{type(exc).__name__}: {str(exc)[:300]}"
+
+
+@app.post("/api/login/phone/send")
+def phone_send(phone: str = "+79028429422") -> JSONResponse:
+    global _phone_login_thread, _phone_login_error, _phone_pending
+    if _phone_login_thread and _phone_login_thread.is_alive():
+        raise HTTPException(status_code=429, detail="Phone login already running")
+    _phone_login_error = None
+    _phone_pending = False
+    _phone_login_thread = threading.Thread(target=run_phone_login, args=(phone, None), daemon=True)
+    _phone_login_thread.start()
+    return JSONResponse({"ok": True, "status": "SMS login started", "phone_last4": phone[-4:]})
+
+
+@app.post("/api/login/phone/confirm")
+def phone_confirm(code: str) -> JSONResponse:
+    global _phone_login_thread, _phone_login_error
+    if not code or not code.strip().isdigit():
+        raise HTTPException(status_code=400, detail="SMS code must contain digits")
+    phone = "+79028429422"
+    _phone_login_error = None
+    _phone_login_thread = threading.Thread(target=run_phone_login, args=(phone, code.strip()), daemon=True)
+    _phone_login_thread.start()
+    return JSONResponse({"ok": True, "status": "SMS code submitted"})
 
 
 @app.post("/api/refresh")
