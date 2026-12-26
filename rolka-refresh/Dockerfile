@@ -18,6 +18,7 @@ RUN npm install --omit=dev --no-audit --no-fund
 COPY app ./app
 COPY data ./data
 COPY deploy.mjs ./deploy.mjs
+COPY certs ./certs
 
 RUN mkdir -p /app/bin /app/certs /app/public
 
